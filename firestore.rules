@@ -1,0 +1,154 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidHttpMethod(method) {
+      return method in ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+    }
+
+    function isValidValidationStatus(status) {
+      return status in ['PASSED', 'FAILED', 'SKIPPED'];
+    }
+
+    function isValidWorkspace(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.basePath is string && data.basePath.size() >= 1 && data.basePath.size() <= 80 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.defaultLatencyMs is int && data.defaultLatencyMs >= 0 && data.defaultLatencyMs <= 30000 &&
+             data.serverPort is int && data.serverPort >= 1024 && data.serverPort <= 65535 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEndpoint(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.workspaceId is string && isValidId(data.workspaceId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             isValidHttpMethod(data.method) &&
+             data.path is string && data.path.size() >= 1 && data.path.size() <= 200 && data.path.matches('^/.*$') &&
+             data.statusCode is int && data.statusCode >= 100 && data.statusCode <= 599 &&
+             data.latencyMs is int && data.latencyMs >= 0 && data.latencyMs <= 30000 &&
+             data.responseBody is string && data.responseBody.size() <= 65536 &&
+             data.requestSchema is string && data.requestSchema.size() <= 32768 &&
+             data.responseSchema is string && data.responseSchema.size() <= 32768 &&
+             data.headersJson is string && data.headersJson.size() <= 4096 &&
+             data.enabled is bool &&
+             data.validateContract is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRequestLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.workspaceId is string && isValidId(data.workspaceId) &&
+             data.endpointId is string && data.endpointId.size() >= 1 && data.endpointId.size() <= 128 &&
+             isValidHttpMethod(data.method) &&
+             data.requestPath is string && data.requestPath.size() >= 1 && data.requestPath.size() <= 300 &&
+             data.statusCode is int && data.statusCode >= 100 && data.statusCode <= 599 &&
+             data.simulatedLatencyMs is int && data.simulatedLatencyMs >= 0 && data.simulatedLatencyMs <= 30000 &&
+             data.evaluationMs is number && data.evaluationMs >= 0 && data.evaluationMs <= 60000 &&
+             data.requestBody is string && data.requestBody.size() <= 32768 &&
+             data.responseBody is string && data.responseBody.size() <= 65536 &&
+             isValidValidationStatus(data.validationStatus) &&
+             data.validationSummary is string && data.validationSummary.size() <= 2000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/workspaces/{workspaceId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(workspaceId);
+      allow list: if isOwner(userId) && isValidId(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidId(workspaceId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'name', 'basePath', 'description', 'defaultLatencyMs', 'serverPort', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'basePath', 'description', 'defaultLatencyMs', 'serverPort', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidWorkspace(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidId(workspaceId) &&
+                       isValidWorkspace(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'basePath', 'description', 'defaultLatencyMs', 'serverPort', 'active', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(workspaceId);
+
+      match /endpoints/{endpointId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(workspaceId) && isValidId(endpointId);
+        allow list: if isOwner(userId) && isValidId(userId) && isValidId(workspaceId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(workspaceId) &&
+                         isValidId(endpointId) &&
+                         incoming().userId == userId &&
+                         incoming().workspaceId == workspaceId &&
+                         incoming().keys().hasAll(['userId', 'workspaceId', 'name', 'method', 'path', 'statusCode', 'latencyMs', 'responseBody', 'requestSchema', 'responseSchema', 'headersJson', 'enabled', 'validateContract', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'workspaceId', 'name', 'method', 'path', 'statusCode', 'latencyMs', 'responseBody', 'requestSchema', 'responseSchema', 'headersJson', 'enabled', 'validateContract', 'createdAt', 'updatedAt']) &&
+                         isValidEndpoint(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/workspaces/$(workspaceId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(workspaceId) &&
+                         isValidId(endpointId) &&
+                         isValidEndpoint(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().workspaceId == existing().workspaceId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'method', 'path', 'statusCode', 'latencyMs', 'responseBody', 'requestSchema', 'responseSchema', 'headersJson', 'enabled', 'validateContract', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(workspaceId) && isValidId(endpointId);
+      }
+
+      match /logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(workspaceId) && isValidId(logId);
+        allow list: if isOwner(userId) && isValidId(userId) && isValidId(workspaceId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(workspaceId) &&
+                         isValidId(logId) &&
+                         incoming().userId == userId &&
+                         incoming().workspaceId == workspaceId &&
+                         incoming().keys().hasAll(['userId', 'workspaceId', 'endpointId', 'method', 'requestPath', 'statusCode', 'simulatedLatencyMs', 'evaluationMs', 'requestBody', 'responseBody', 'validationStatus', 'validationSummary', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'workspaceId', 'endpointId', 'method', 'requestPath', 'statusCode', 'simulatedLatencyMs', 'evaluationMs', 'requestBody', 'responseBody', 'validationStatus', 'validationSummary', 'createdAt']) &&
+                         isValidRequestLog(incoming()) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/workspaces/$(workspaceId));
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(workspaceId) && isValidId(logId);
+      }
+    }
+  }
+}

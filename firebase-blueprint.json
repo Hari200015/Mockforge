@@ -1,0 +1,79 @@
+{
+  "entities": {
+    "MockWorkspace": {
+      "title": "MockWorkspace",
+      "description": "An API mocking workspace containing base path, simulated latency defaults, local server port, and provisioned endpoints.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Workspace display name." },
+        "basePath": { "type": "string", "description": "Base API route prefix such as /api/v1." },
+        "description": { "type": "string", "description": "Optional workspace description." },
+        "defaultLatencyMs": { "type": "integer", "description": "Default simulated network delay in milliseconds." },
+        "serverPort": { "type": "integer", "description": "Local loopback HTTP mock server port." },
+        "active": { "type": "boolean", "description": "Whether this workspace is active for mock routing." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "name", "basePath", "description", "defaultLatencyMs", "serverPort", "active", "createdAt", "updatedAt"]
+    },
+    "MockEndpoint": {
+      "title": "MockEndpoint",
+      "description": "A dynamic REST mock endpoint with custom payload, status code, simulated latency, and JSON Schema contracts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Denormalized owner Firebase Auth UID." },
+        "workspaceId": { "type": "string", "description": "Parent workspace document ID." },
+        "name": { "type": "string", "description": "Human-readable endpoint title." },
+        "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"], "description": "HTTP verb." },
+        "path": { "type": "string", "description": "Endpoint route path starting with /." },
+        "statusCode": { "type": "integer", "description": "HTTP status code returned by the mock server." },
+        "latencyMs": { "type": "integer", "description": "Simulated network latency in milliseconds." },
+        "responseBody": { "type": "string", "description": "Custom JSON response body string." },
+        "requestSchema": { "type": "string", "description": "JSON Schema Draft-07 contract for incoming request payloads." },
+        "responseSchema": { "type": "string", "description": "JSON Schema Draft-07 contract for response payloads." },
+        "headersJson": { "type": "string", "description": "JSON object string of custom response headers." },
+        "enabled": { "type": "boolean", "description": "Whether the endpoint is actively served." },
+        "validateContract": { "type": "boolean", "description": "Whether JSON schema contract validation runs on requests." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "workspaceId", "name", "method", "path", "statusCode", "latencyMs", "responseBody", "requestSchema", "responseSchema", "headersJson", "enabled", "validateContract", "createdAt", "updatedAt"]
+    },
+    "RequestLog": {
+      "title": "RequestLog",
+      "description": "Immutable telemetry log for an HTTP request evaluated by the MockForge engine.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "workspaceId": { "type": "string", "description": "Parent workspace document ID." },
+        "endpointId": { "type": "string", "description": "Matched MockEndpoint ID or unmatched." },
+        "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"], "description": "HTTP verb." },
+        "requestPath": { "type": "string", "description": "Actual request path received." },
+        "statusCode": { "type": "integer", "description": "Returned HTTP status code." },
+        "simulatedLatencyMs": { "type": "integer", "description": "Applied simulated delay in milliseconds." },
+        "evaluationMs": { "type": "number", "description": "Contract and route evaluation duration in milliseconds." },
+        "requestBody": { "type": "string", "description": "Captured request payload." },
+        "responseBody": { "type": "string", "description": "Captured response payload." },
+        "validationStatus": { "type": "string", "enum": ["PASSED", "FAILED", "SKIPPED"], "description": "JSON Schema contract validation outcome." },
+        "validationSummary": { "type": "string", "description": "Human-readable validation details or JSONPath errors." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on log creation via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "workspaceId", "endpointId", "method", "requestPath", "statusCode", "simulatedLatencyMs", "evaluationMs", "requestBody", "responseBody", "validationStatus", "validationSummary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/MockWorkspace" },
+      "description": "User-owned API mocking workspaces."
+    },
+    "/users/{userId}/workspaces/{workspaceId}/endpoints/{endpointId}": {
+      "schema": { "$ref": "#/entities/MockEndpoint" },
+      "description": "Mock REST endpoints and JSON schema contracts belonging to a workspace."
+    },
+    "/users/{userId}/workspaces/{workspaceId}/logs/{logId}": {
+      "schema": { "$ref": "#/entities/RequestLog" },
+      "description": "Real-time HTTP request and contract validation logs for a workspace."
+    }
+  }
+}

@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">MockForge</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="server_running">Local Mock Server Running</string>
+    <string name="server_paused">Mock Server Paused</string>
+    <string name="import_openapi_spec">Import OpenAPI Spec</string>
+    <string name="send_live_request">Send Live Request</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "MockForge",
+  "description": "Dynamic API Mocking & Contract Testing Studio for REST endpoints, OpenAPI spec import, latency simulation, and JSON schema validation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
